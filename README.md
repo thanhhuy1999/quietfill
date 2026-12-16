@@ -1,5 +1,7 @@
 # Quietfill
 
+**Live on BSC testnet: https://quietfill.vercel.app**
+
 Sealed-bid token sales on BNB Smart Chain, where everyone who wins pays the same price and no bid is ever opened.
 
 Built for the Zama track (Confidential Onchain Finance) of the BNB Chain Privacy Hackathon.
