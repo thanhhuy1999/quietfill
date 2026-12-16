@@ -39,14 +39,37 @@ export function localWallet(index: number): Wallet {
 /** A browser wallet. With several installed, window.ethereum is whichever loaded last, so each is listed by name. */
 export type Injected = { name: string; provider: EIP1193Provider };
 const announced = new Map<string, Injected>();
+
+/**
+ * MetaMask 13.55+ adds a network a site asks for without giving the site's account access to it, then refuses every
+ * send and signature there with 4100 (MetaMask/metamask-extension#47773). Asking for the account again repairs it.
+ */
+function repairAccess(eth: EIP1193Provider): EIP1193Provider {
+  const ask = eth.request.bind(eth) as (a: { method: string; params?: unknown }) => Promise<unknown>;
+  const request = async (args: { method: string; params?: unknown }) => {
+    try {
+      return await ask(args);
+    } catch (e) {
+      const signs = /^(eth_sendTransaction|personal_sign|eth_signTypedData(_v[34])?)$/.test(args.method);
+      if (!signs || (e as { code?: number }).code !== 4100) throw e;
+      const [before] = (await ask({ method: 'eth_accounts' })) as Address[];
+      await ask({ method: 'wallet_requestPermissions', params: [{ eth_accounts: {} }] });
+      const [after] = (await ask({ method: 'eth_accounts' })) as Address[];
+      if (before?.toLowerCase() !== after?.toLowerCase()) throw new Error('You picked a different account. Check the address at the top, then try again.');
+      return ask(args);
+    }
+  };
+  return { request, on: eth.on?.bind(eth), removeListener: eth.removeListener?.bind(eth) } as EIP1193Provider;
+}
+
 addEventListener('eip6963:announceProvider', (e) => {
   const { info, provider } = (e as CustomEvent<{ info: { uuid: string; name: string }; provider: EIP1193Provider }>).detail;
-  announced.set(info.uuid, { name: info.name, provider });
+  announced.set(info.uuid, { name: info.name, provider: repairAccess(provider) });
 });
 dispatchEvent(new Event('eip6963:requestProvider'));
 
 export const injectedWallets = (): Injected[] =>
-  announced.size ? [...announced.values()] : window.ethereum ? [{ name: 'Browser wallet', provider: window.ethereum }] : [];
+  announced.size ? [...announced.values()] : window.ethereum ? [{ name: 'Browser wallet', provider: repairAccess(window.ethereum) }] : [];
 
 export const walletFor = (eth: EIP1193Provider, account: Address): Wallet => createWalletClient({ account, chain, transport: custom(eth) });
 

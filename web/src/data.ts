@@ -89,6 +89,8 @@ export function errorText(e: unknown): string {
   const err = e as { shortMessage?: string; message?: string };
   const text = err.shortMessage ?? err.message ?? String(e);
   if (/user rejected|denied/i.test(text)) return 'You declined the request in your wallet. Nothing was sent.';
+  if (/You picked a different account/.test(err.message ?? '')) return 'You picked a different account. Check the address at the top, then try again.';
+  if (/has not been authorized by the user/.test(text)) return 'Your wallet has not given this site access on BSC testnet. Disconnect the site in your wallet, reload this page and connect again.';
   const known: Record<string, string> = {
     AlreadyBid: 'This address already has a bid in this sale. Each address can place one.',
     BiddingClosed: 'Bidding has ended for this sale.',
