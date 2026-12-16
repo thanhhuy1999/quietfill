@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { formatUnits, parseUnits, zeroHash, type Address, type Hex } from 'viem';
 import { auctionAbi, tokenAbi, wrapperAbi } from './abi';
 import { StatusTag, type Session } from './App';
-import { chain, deployment, explorerTx, isLocal, publicClient, skipTo } from './chain';
+import { chain, checkAccount, deployment, explorerTx, isLocal, publicClient, skipTo } from './chain';
 import { Status, balanceHandle, errorText, loadBids, short, usd, type Bid, type Sale } from './data';
 import { Ladder, NextStep, PublicRecord, type Mine } from './SaleParts';
 
@@ -42,6 +42,7 @@ export function SalePage({ sale, chainTime, session, connect, refresh }: {
     let tx: Hex | undefined;
     const say: Say = (step) => setJob({ label, step, tx });
     try {
+      if (session) await checkAccount(session.provider, session.wallet.account.address);
       await work(say, async (step, request) => {
         say(step);
         tx = await request;

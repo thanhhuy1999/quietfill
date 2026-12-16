@@ -36,11 +36,33 @@ export function localWallet(index: number): Wallet {
   return createWalletClient({ account, chain, transport: http(rpc) });
 }
 
-export async function connectInjected(): Promise<Wallet> {
-  const eth = window.ethereum;
-  if (!eth) throw new Error('No wallet found. Install MetaMask or another browser wallet, then reload this page.');
+/** A browser wallet. With several installed, window.ethereum is whichever loaded last, so each is listed by name. */
+export type Injected = { name: string; provider: EIP1193Provider };
+const announced = new Map<string, Injected>();
+addEventListener('eip6963:announceProvider', (e) => {
+  const { info, provider } = (e as CustomEvent<{ info: { uuid: string; name: string }; provider: EIP1193Provider }>).detail;
+  announced.set(info.uuid, { name: info.name, provider });
+});
+dispatchEvent(new Event('eip6963:requestProvider'));
+
+export const injectedWallets = (): Injected[] =>
+  announced.size ? [...announced.values()] : window.ethereum ? [{ name: 'Browser wallet', provider: window.ethereum }] : [];
+
+export const walletFor = (eth: EIP1193Provider, account: Address): Wallet => createWalletClient({ account, chain, transport: custom(eth) });
+
+/** Stops an action when the wallet has moved to another account than the one this page shows. */
+export async function checkAccount(eth: EIP1193Provider | undefined, shown: Address) {
+  if (!eth) return;
+  const [current] = await eth.request({ method: 'eth_accounts' });
+  if (current?.toLowerCase() === shown.toLowerCase()) return;
+  throw new Error(current
+    ? `Your wallet is on ${current}, but this page is using ${shown}. Reload the page and connect again.`
+    : 'Your wallet is locked or disconnected. Unlock it, reload the page and connect again.');
+}
+
+export async function connectInjected({ provider: eth }: Injected): Promise<Wallet> {
   const [address] = await eth.request({ method: 'eth_requestAccounts' });
-  const client = createWalletClient({ account: address, chain, transport: custom(eth) });
+  const client = walletFor(eth, address);
   if ((await client.getChainId()) !== chain.id) {
     try {
       await client.switchChain({ id: chain.id });
@@ -52,12 +74,12 @@ export async function connectInjected(): Promise<Wallet> {
   return client;
 }
 
-export function makeSdk(wallet: Wallet): ZamaSDK {
+export function makeSdk(wallet: Wallet, ethereum?: EIP1193Provider): ZamaSDK {
   const clients = { publicClient, walletClient: wallet };
   return new ZamaSDK(
     isLocal
       ? createConfig({ ...clients, chains: [fheHardhat], relayers: { [fheHardhat.id]: cleartext() } })
-      : createConfig({ ...clients, ethereum: window.ethereum, chains: [fheBscTestnet], relayers: { [fheBscTestnet.id]: web() } }),
+      : createConfig({ ...clients, ethereum, chains: [fheBscTestnet], relayers: { [fheBscTestnet.id]: web() } }),
   );
 }
 

@@ -112,3 +112,7 @@ thead th { border-bottom: 1.5px solid var(--ink); }
   .sales a { grid-template-columns: 1fr auto; }
   .hero { padding-block: 20px 36px; }
 }
+
+.picker { width: min(340px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: 12px; padding: 24px; background: var(--sheet); color: var(--ink); }
+.picker[open] { display: grid; gap: 12px; }
+.picker::backdrop { background: rgb(18 33 31 / 0.45); }

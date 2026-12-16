@@ -1,11 +1,15 @@
 import type { ZamaSDK } from '@zama-fhe/sdk';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { connectInjected, demoPeople, deployment, explorerAddress, isLocal, localWallet, makeSdk, type Wallet } from './chain';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { Address } from 'viem';
+import {
+  connectInjected, demoPeople, deployment, explorerAddress, injectedWallets, isLocal, localWallet, makeSdk, walletFor,
+  type Injected, type Wallet,
+} from './chain';
 import { CreateSale } from './CreateSale';
 import { Status, errorText, loadSales, short, type Sale } from './data';
 import { SalePage } from './SalePage';
 
-export type Session = { wallet: Wallet; sdk: ZamaSDK };
+export type Session = { wallet: Wallet; sdk: ZamaSDK; provider?: Injected['provider'] };
 
 const useHash = () => {
   const [hash, setHash] = useState(location.hash);
@@ -21,6 +25,9 @@ export function App() {
   const hash = useHash();
   const [person, setPerson] = useState(1);
   const [wallet, setWallet] = useState<Wallet | null>(() => (isLocal ? localWallet(1) : null));
+  const [injected, setInjected] = useState<Injected | null>(null);
+  const picker = useRef<HTMLDialogElement>(null);
+  const [choices, setChoices] = useState<Injected[]>([]);
   const [sales, setSales] = useState<Sale[] | null>(null);
   const [chainTime, setChainTime] = useState(0n);
   const [problem, setProblem] = useState('');
@@ -45,26 +52,40 @@ export function App() {
   const [session, setSession] = useState<Session | null>(null);
   useEffect(() => {
     if (!wallet) return setSession(null);
-    const sdk = makeSdk(wallet);
-    setSession({ wallet, sdk });
+    const sdk = makeSdk(wallet, injected?.provider);
+    setSession({ wallet, sdk, provider: injected?.provider });
     return () => sdk.dispose();
-  }, [wallet]);
+  }, [wallet, injected]);
 
-  const connect = async () => {
+  const connectTo = async (choice: Injected) => {
+    picker.current?.close();
     try {
-      setWallet(await connectInjected());
+      const next = await connectInjected(choice);
+      setInjected(choice);
+      setWallet(next);
       setProblem('');
     } catch (e) {
       setProblem(errorText(e));
     }
   };
+  const connect = async () => {
+    const found = injectedWallets();
+    setChoices(found);
+    if (found.length > 1) picker.current?.showModal();
+    else if (found[0]) await connectTo(found[0]);
+    else setProblem('No wallet found. Install MetaMask or another browser wallet, then reload this page.');
+  };
+  // Follow the account the wallet itself reports. Some wallets miss the event, so check again when the page gets focus.
   useEffect(() => {
-    const eth = window.ethereum;
-    if (isLocal || !eth) return;
-    const changed = () => void connectInjected().then(setWallet, () => setWallet(null));
-    eth.on?.('accountsChanged', changed);
-    return () => eth.removeListener?.('accountsChanged', changed);
-  }, []);
+    const eth = injected?.provider;
+    if (!eth) return;
+    const follow = ([account]: readonly Address[]) => setWallet((w) =>
+      !account ? null : w?.account.address.toLowerCase() === account.toLowerCase() ? w : walletFor(eth, account));
+    const check = () => void eth.request({ method: 'eth_accounts' }).then(follow, () => undefined);
+    eth.on?.('accountsChanged', follow);
+    addEventListener('focus', check);
+    return () => { eth.removeListener?.('accountsChanged', follow); removeEventListener('focus', check); };
+  }, [injected]);
 
   const saleId = /^#\/sale\/(\d+)$/.exec(hash)?.[1];
   const sale = useMemo(() => sales?.find((s) => String(s.id) === saleId), [sales, saleId]);
@@ -86,7 +107,11 @@ export function App() {
             </select>
           </label>
         ) : wallet ? (
-          <a className="who mono" href={explorerAddress(wallet.account.address)} target="_blank" rel="noreferrer">{short(wallet.account.address)}</a>
+          <span className="who">
+            {injected?.name}
+            <a className="mono" href={explorerAddress(wallet.account.address)} target="_blank" rel="noreferrer">{short(wallet.account.address)}</a>
+            {injectedWallets().length > 1 && <button className="link" onClick={() => void connect()}>Change</button>}
+          </span>
         ) : (
           <button className="primary" onClick={() => void connect()}>Connect wallet</button>
         )}
@@ -104,6 +129,11 @@ export function App() {
           <Home sales={sales} chainTime={chainTime} />
         )}
       </main>
+      <dialog ref={picker} className="picker" aria-labelledby="picker-title">
+        <h2 id="picker-title">Choose a wallet</h2>
+        {choices.map((w) => <button key={w.name} onClick={() => void connectTo(w)}>{w.name}</button>)}
+        <button className="link" onClick={() => picker.current?.close()}>Cancel</button>
+      </dialog>
       <footer>
         <p>{isLocal ? 'Local demo chain. Values are not really encrypted here; on BSC testnet they are.' : 'Runs on BNB Smart Chain testnet with test tokens that have no value. Encryption by the Zama Protocol.'}</p>
       </footer>

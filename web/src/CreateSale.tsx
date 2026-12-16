@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { isAddress, parseUnits, type Address, type Hex } from 'viem';
 import { auctionAbi, tokenAbi } from './abi';
 import type { Session } from './App';
-import { chain, deployment, publicClient } from './chain';
+import { chain, checkAccount, deployment, publicClient } from './chain';
 import { errorText } from './data';
 
 const d = deployment!;
@@ -45,6 +45,7 @@ export function CreateSale({ session, connect, onCreated }: { session: Session |
       if (receipt.status !== 'success') throw new Error('The transaction was reverted on-chain.');
     };
     try {
+      await checkAccount(session.provider, wallet.account.address);
       const read = { address: token, abi: tokenAbi } as const;
       const decimals = await publicClient.readContract({ ...read, functionName: 'decimals' });
       const total = parseUnits(f.perLot, decimals) * BigInt(f.lots);
