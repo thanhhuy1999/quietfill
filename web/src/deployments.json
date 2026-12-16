@@ -1,0 +1,18 @@
+{
+  "97": {
+    "auction": "0xf3af738c5a46e3b7c71ca37f3816a7b7df7a4958",
+    "factory": "0x88f15c1238985ea713f049bdcf3484586f097fe0",
+    "usdc": "0xF468c93b4F9c5Fc72698d0674B7C5c61ceD124DC",
+    "cusdc": "0xbD875FBC6048461f703691793049Da082CeF9e78",
+    "launchToken": "0xf5eaa2214f2b8827fa1f89cc662407e162c8b6f4",
+    "startBlock": 148725295
+  },
+  "31337": {
+    "auction": "0xcf7ed3acca5a467e9e704c703e8d87f634fb0fc9",
+    "factory": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+    "usdc": "0xe7f1725e7734ce288f8367e1bb143e90bb3f0512",
+    "cusdc": "0xa16E02E87b7454126E5E10d957A927A7F5B5d2be",
+    "launchToken": "0xdc64a140aa3e981100a9beca4e685f962f0cf6c9",
+    "startBlock": 26
+  }
+}

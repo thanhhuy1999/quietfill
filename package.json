@@ -1,0 +1,51 @@
+{
+  "name": "quietfill",
+  "version": "0.1.0",
+  "description": "Sealed-bid, uniform-price token sales on BNB Smart Chain, computed on encrypted bids with Zama FHE",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "compile": "hardhat build && hardhat run scripts/export-abi.ts",
+    "test": "hardhat test",
+    "typecheck": "tsc --noEmit",
+    "check:fork": "hardhat run scripts/fork-check.ts",
+    "node": "hardhat node",
+    "deploy:local": "hardhat run scripts/deploy.ts --network localhost",
+    "sale:local": "hardhat run scripts/demo-sale.ts --network localhost",
+    "run:local": "hardhat run scripts/full-run.ts --network localhost",
+    "deploy:testnet": "node --env-file-if-exists=.env.testnet node_modules/hardhat/dist/src/cli.js run scripts/deploy.ts --network bscTestnet",
+    "sale:testnet": "node --env-file-if-exists=.env.testnet node_modules/hardhat/dist/src/cli.js run scripts/demo-sale.ts --network bscTestnet",
+    "run:testnet": "node --env-file-if-exists=.env.testnet node_modules/hardhat/dist/src/cli.js run scripts/full-run.ts --network bscTestnet",
+    "wallet:testnet": "node scripts/new-testnet-wallet.mjs",
+    "balance:testnet": "node --env-file=.env.testnet scripts/balance.mjs"
+  },
+  "dependencies": {
+    "@fhevm/solidity": "^0.14.9",
+    "@openzeppelin/confidential-contracts": "^0.5.3",
+    "@openzeppelin/contracts": "^5.6.1",
+    "@openzeppelin/contracts-upgradeable": "^5.6.1",
+    "encrypted-types": "^0.0.4"
+  },
+  "devDependencies": {
+    "@fhevm/hardhat-plugin-v3": "^0.14.1",
+    "@fhevm/sdk": "^0.14.9",
+    "@nomicfoundation/hardhat-ignition": "^3.1.9",
+    "@nomicfoundation/hardhat-toolbox-viem": "^5.0.7",
+    "@types/node": "^22.20.5",
+    "hardhat": "^3.20.0",
+    "typescript": "^6.0.3",
+    "viem": "2.55.19",
+    "@zama-fhe/sdk": "4.0.0-alpha.16",
+    "@tanstack/query-core": "^5.90.0"
+  },
+  "overrides": {
+    "ws@>=8.0.0 <8.23.0": "^8.23.0",
+    "@openzeppelin/confidential-contracts": {
+      "@fhevm/solidity": "$@fhevm/solidity"
+    }
+  }
+}
