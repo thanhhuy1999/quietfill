@@ -88,7 +88,7 @@ export const short = (h: string) => `${h.slice(0, 6)}…${h.slice(-4)}`;
 export function errorText(e: unknown): string {
   const err = e as { shortMessage?: string; message?: string };
   const text = err.shortMessage ?? err.message ?? String(e);
-  if (/user rejected|denied/i.test(text)) return 'You declined the request in your wallet. Nothing was sent.';
+  if (/user rejected|denied/i.test(text)) return 'You declined the request in your wallet, so that step was not sent. Try again to pick up where you left off.';
   if (/You picked a different account/.test(err.message ?? '')) return 'You picked a different account. Check the address at the top, then try again.';
   if (/has not been authorized by the user/.test(text)) return 'Your wallet has not given this site access on BSC testnet. Disconnect the site in your wallet, reload this page and connect again.';
   const known: Record<string, string> = {

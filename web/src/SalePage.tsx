@@ -46,7 +46,7 @@ export function SalePage({ sale, chainTime, session, connect, refresh }: {
       await work(say, async (step, request) => {
         say(step);
         tx = await request;
-        say(`${step}. Waiting for the block`);
+        say(`${step}. Sent, waiting for the block`);
         const r = await publicClient.waitForTransactionReceipt({ hash: tx });
         if (r.status !== 'success') throw new Error('The transaction was reverted on-chain.');
       });
@@ -65,23 +65,27 @@ export function SalePage({ sale, chainTime, session, connect, refresh }: {
     return items.map(([h]) => BigInt(r[h] as bigint | number));
   };
 
-  const placeBid = (s: Session) => run('Placing your bid', async (say, send) => {
+  const placeBid = (s: Session) => run('Placing your bid', async (say, sendOne) => {
     const { account } = s.wallet;
     const base = { chain, account } as const;
     say('Checking your private balance. Your wallet may ask for a signature');
     const handle = await balanceHandle(d.cusdc, account.address);
     const balance = handle ? (await decrypt(s, [[handle, d.cusdc]]))[0] : 0n;
+    const isOperator = await publicClient.readContract({ address: d.cusdc, abi: wrapperAbi, functionName: 'isOperator', args: [account.address, d.auction] });
+    // Wallet prompts look alike, so say how many there are and which one this is.
+    const total = (balance < cost ? 3 : 0) + (isOperator ? 0 : 1) + 1;
+    let n = 0;
+    const send: Send = (step, request) => sendOne(`Confirm ${++n} of ${total} in your wallet: ${step}`, request);
     if (balance < cost) {
       // Deposits are public, so they are rounded up to a coarse step that says little about the bid.
       const step = parseUnits('5000', 6);
       const need = ((cost - balance + step - 1n) / step) * step;
-      await send('Minting test USDC', s.wallet.writeContract({ ...base, address: d.usdc, abi: tokenAbi, functionName: 'mint', args: [account.address, need] }));
-      await send('Approving the private wrapper', s.wallet.writeContract({ ...base, address: d.usdc, abi: tokenAbi, functionName: 'approve', args: [d.cusdc, need] }));
-      await send('Moving USDC into your private balance', s.wallet.writeContract({ ...base, address: d.cusdc, abi: wrapperAbi, functionName: 'wrap', args: [account.address, need] }));
+      await send('get free test USDC', s.wallet.writeContract({ ...base, address: d.usdc, abi: tokenAbi, functionName: 'mint', args: [account.address, need] }));
+      await send('let it be made private', s.wallet.writeContract({ ...base, address: d.usdc, abi: tokenAbi, functionName: 'approve', args: [d.cusdc, need] }));
+      await send('move it to your private balance', s.wallet.writeContract({ ...base, address: d.cusdc, abi: wrapperAbi, functionName: 'wrap', args: [account.address, need] }));
     }
-    const isOperator = await publicClient.readContract({ address: d.cusdc, abi: wrapperAbi, functionName: 'isOperator', args: [account.address, d.auction] });
     if (!isOperator) {
-      await send('Allowing Quietfill to collect your bid', s.wallet.writeContract({
+      await send('let Quietfill collect your bid', s.wallet.writeContract({
         ...base, address: d.cusdc, abi: wrapperAbi, functionName: 'setOperator', args: [d.auction, Number(sale.endTime) + 3600],
       }));
     }
@@ -90,7 +94,7 @@ export function SalePage({ sale, chainTime, session, connect, refresh }: {
       values: [{ type: 'euint8', value: BigInt(tick) }, { type: 'euint32', value: BigInt(lots) }],
       contractAddress: d.auction, userAddress: account.address,
     });
-    await send('Sending the sealed bid', write(s, 'placeBid', [sale.id, enc.encryptedValues[0], enc.encryptedValues[1], enc.inputProof]));
+    await send('send the sealed bid', write(s, 'placeBid', [sale.id, enc.encryptedValues[0], enc.encryptedValues[1], enc.inputProof]));
     setMine({ tick, lots, escrow: cost, won: null });
   });
 
